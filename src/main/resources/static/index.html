@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Schedule</title>
+
+    <style>
+        body{
+          margin:0;
+          font-family:Arial;
+          display:flex;
+          justify-content:center;
+          padding:30px;
+          background: linear-gradient(135deg,#667eea,#764ba2);
+        }
+
+        .box{
+          background:#fff;
+          padding:20px;
+          border-radius:15px;
+          width:350px;
+        }
+
+        input,button{
+          width:100%;
+          padding:10px;
+          margin:8px 0;
+          border-radius:8px;
+          border:1px solid #ccc;
+        }
+
+        .add{ background:#667eea;color:white;}
+        .ai{ background:orange;color:white;}
+        .del{ background:red;color:white;}
+        .logout{ background:black;color:white;}
+
+        .item{
+          background:#eee;
+          padding:10px;
+          margin:10px 0;
+          border-radius:10px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="box">
+    <h2>📅 AI Schedule</h2>
+
+    <button class="logout" onclick="logout()">Logout</button>
+
+    <input id="title" placeholder="ชื่องาน">
+    <input id="date" type="date">
+
+    <!-- ใส่ได้ทุกแบบ -->
+    <input id="start" placeholder="เช่น 10.00 หรือ 10:00 หรือ 10:00 AM">
+    <input id="end" placeholder="เช่น 10.30 หรือ 10:30 หรือ 10:30 AM">
+
+    <button class="add" onclick="add()">เพิ่ม</button>
+    <button class="ai" onclick="sortAI()">🤖 AI จัดลำดับ</button>
+
+    <div id="list"></div>
+</div>
+
+<script>
+    if(!localStorage.getItem("login")){
+      window.location.href="login.html";
+    }
+
+    let data=[];
+
+    function add(){
+      if(!title.value || !date.value || !start.value || !end.value){
+        alert("กรอกให้ครบ");
+        return;
+      }
+
+      data.push({
+        id:Date.now(),
+        title:title.value,
+        date:date.value,
+        start:start.value,
+        end:end.value
+      });
+
+      render();
+    }
+
+    function render(){
+      list.innerHTML="";
+      data.forEach(d=>{
+        list.innerHTML+=`
+        <div class="item">
+          <b>${d.title}</b><br>
+          📅 ${d.date} ⏰ ${d.start} - ${d.end}
+          <button class="del" onclick="del(${d.id})">ลบ</button>
+        </div>`;
+      });
+    }
+
+    function del(id){
+      data = data.filter(d=>d.id !== id);
+      render();
+    }
+
+    function sortAI(){
+      console.log("ก่อน sort:", data);
+
+      data.sort((a,b)=>{
+        let startDiff = toMinutes(a.start) - toMinutes(b.start);
+
+        if(startDiff === 0){
+          return toMinutes(a.end) - toMinutes(b.end);
+        }
+
+        return startDiff;
+      });
+
+      console.log("หลัง sort:", data);
+
+      render();
+    }
+
+    function toMinutes(time){
+      if(!time) return 0;
+
+      time = time.replace(".", ":").trim().toUpperCase();
+
+      let isPM = time.includes("PM");
+      let isAM = time.includes("AM");
+
+      time = time.replace("AM","").replace("PM","").trim();
+
+      let [h,m] = time.split(":").map(Number);
+
+      if(isNaN(h)) h = 0;
+      if(isNaN(m)) m = 0;
+
+      if(isPM && h !== 12) h += 12;
+      if(isAM && h === 12) h = 0;
+
+      return h*60 + m;
+    }
+
+    function logout(){
+      localStorage.removeItem("login");
+      window.location.href="login.html";
+    }
+</script>
+
+</body>
+</html>
