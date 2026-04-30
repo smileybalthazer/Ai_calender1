@@ -8,54 +8,111 @@
         body{
           margin:0;
           font-family:Arial;
-          display:flex;
-          justify-content:center;
-          padding:30px;
           background: linear-gradient(135deg,#667eea,#764ba2);
+          padding:30px;
         }
 
         .box{
-          background:#fff;
+          width:350px;
+          margin:auto;
+          background:white;
           padding:20px;
           border-radius:15px;
-          width:350px;
         }
 
-        input,button{
+        input{
           width:100%;
           padding:10px;
           margin:8px 0;
-          border-radius:8px;
+          border-radius:10px;
           border:1px solid #ccc;
         }
 
-        .add{ background:#667eea;color:white;}
-        .ai{ background:orange;color:white;}
-        .del{ background:red;color:white;}
-        .logout{ background:black;color:white;}
+        button{
+          width:100%;
+          padding:12px;
+          border:none;
+          border-radius:12px;
+          color:white;
+          margin-top:10px;
+          cursor:pointer;
+        }
+
+        .add{ background:#6a8cff;}
+        .ai{ background:orange;}
+        .del{ background:red;}
 
         .item{
           background:#eee;
-          padding:10px;
-          margin:10px 0;
-          border-radius:10px;
+          padding:15px;
+          margin-top:15px;
+          border-radius:12px;
+        }
+
+        .fab{
+          position:fixed;
+          bottom:30px;
+          right:30px;
+          width:60px;
+          height:60px;
+          border-radius:50%;
+          background:#3f51b5;
+          color:white;
+          font-size:30px;
+        }
+
+        .menu{
+          position:fixed;
+          bottom:100px;
+          right:30px;
+          display:none;
+          flex-direction:column;
+          gap:10px;
+        }
+
+        .menu.show{ display:flex; }
+
+        .menu button{
+          width:auto;
+          padding:10px 15px;
+          border-radius:20px;
+        }
+
+        .logout{background:black;}
+        .notify{background:green;}
+        .test{background:purple;}
+        .share{background:#00bcd4;}
+        .receive{background:#009688;}
+
+        #toast{
+          position:fixed;
+          top:20px;
+          right:20px;
+          background:#222;
+          color:#fff;
+          padding:15px;
+          border-radius:12px;
+          display:none;
         }
     </style>
 </head>
 
 <body>
 
+<script>
+    if(!localStorage.getItem("login")){
+      window.location.href="login.html";
+    }
+</script>
+
 <div class="box">
     <h2>📅 AI Schedule</h2>
 
-    <button class="logout" onclick="logout()">Logout</button>
-
     <input id="title" placeholder="ชื่องาน">
     <input id="date" type="date">
-
-    <!-- ใส่ได้ทุกแบบ -->
-    <input id="start" placeholder="เช่น 10.00 หรือ 10:00 หรือ 10:00 AM">
-    <input id="end" placeholder="เช่น 10.30 หรือ 10:30 หรือ 10:30 AM">
+    <input id="start" placeholder="เช่น 10.00 หรือ 10:00">
+    <input id="end" placeholder="เช่น 10.30 หรือ 10:30">
+    <input id="notifyBefore" type="number" placeholder="แจ้งก่อน เช่น 5">
 
     <button class="add" onclick="add()">เพิ่ม</button>
     <button class="ai" onclick="sortAI()">🤖 AI จัดลำดับ</button>
@@ -63,90 +120,177 @@
     <div id="list"></div>
 </div>
 
+<button class="fab" onclick="toggleMenu()">+</button>
+
+<div class="menu" id="menu">
+    <button class="logout" onclick="logout()">Logout</button>
+    <button class="notify" onclick="toggleNotify()">🔔 เปิด/ปิด</button>
+    <button class="test" onclick="testNotify()">🧪 ทดสอบ</button>
+    <button class="share" onclick="shareSchedule()">📤 แชร์</button>
+    <button class="receive" onclick="receiveSchedule()">📥 รับ</button>
+</div>
+
+<div id="toast"></div>
+
 <script>
-    if(!localStorage.getItem("login")){
-      window.location.href="login.html";
-    }
 
     let data=[];
+    let enableNotify=true;
 
+    // ===== เพิ่ม =====
     function add(){
-      if(!title.value || !date.value || !start.value || !end.value){
-        alert("กรอกให้ครบ");
-        return;
+
+      let t = title.value.trim();
+      let d = date.value;
+      let s = start.value.trim();
+      let e = end.value.trim();
+
+      if(!t || !d || !s || !e){
+        return show("กรอกข้อมูลให้ครบ");
       }
+
+      // รองรับ . → :
+      s = s.replace(".", ":");
+      e = e.replace(".", ":");
 
       data.push({
         id:Date.now(),
-        title:title.value,
-        date:date.value,
-        start:start.value,
-        end:end.value
+        title:t,
+        date:d,
+        start:s,
+        end:e,
+        notifyBefore:Number(notifyBefore.value)||5
       });
 
+      title.value="";
+      start.value="";
+      end.value="";
+      notifyBefore.value="";
+
       render();
+      show("เพิ่มแล้ว (ยังไม่เรียง)");
     }
 
+    // ===== แสดง =====
     function render(){
       list.innerHTML="";
       data.forEach(d=>{
         list.innerHTML+=`
         <div class="item">
           <b>${d.title}</b><br>
-          📅 ${d.date} ⏰ ${d.start} - ${d.end}
+          📅 ${d.date} ⏰ ${d.start} - ${d.end}<br>
+          🔔 ${d.notifyBefore} นาที
           <button class="del" onclick="del(${d.id})">ลบ</button>
         </div>`;
       });
     }
 
+    // ===== ลบ =====
     function del(id){
       data = data.filter(d=>d.id !== id);
       render();
     }
 
-    function sortAI(){
-      console.log("ก่อน sort:", data);
-
-      data.sort((a,b)=>{
-        let startDiff = toMinutes(a.start) - toMinutes(b.start);
-
-        if(startDiff === 0){
-          return toMinutes(a.end) - toMinutes(b.end);
-        }
-
-        return startDiff;
-      });
-
-      console.log("หลัง sort:", data);
-
-      render();
-    }
-
-    function toMinutes(time){
-      if(!time) return 0;
-
-      time = time.replace(".", ":").trim().toUpperCase();
-
-      let isPM = time.includes("PM");
-      let isAM = time.includes("AM");
-
-      time = time.replace("AM","").replace("PM","").trim();
-
-      let [h,m] = time.split(":").map(Number);
-
-      if(isNaN(h)) h = 0;
-      if(isNaN(m)) m = 0;
-
-      if(isPM && h !== 12) h += 12;
-      if(isAM && h === 12) h = 0;
-
+    // ===== แปลงเวลา =====
+    function toMin(t){
+      if(!t) return 0;
+      t = t.replace(".", ":");
+      let [h,m] = t.split(":").map(Number);
       return h*60 + m;
     }
 
+    // ===== AI จัดลำดับ (แก้แล้ว) =====
+    function sortAI(){
+
+      if(data.length < 2){
+        show("ไม่มีอะไรให้จัด");
+        return;
+      }
+
+      data.sort((a,b)=>{
+
+        let sA = toMin(a.start);
+        let sB = toMin(b.start);
+
+        if(sA !== sB){
+          return sA - sB;
+        }
+
+        // 🔥 ถ้าเวลาเริ่มเท่ากัน → ใช้เวลาจบเรียงต่อ
+        return toMin(a.end) - toMin(b.end);
+      });
+
+      render();
+      show("จัดลำดับเรียบร้อย");
+    }
+
+    // ===== menu =====
+    function toggleMenu(){
+      menu.classList.toggle("show");
+    }
+
+    // ===== logout =====
     function logout(){
       localStorage.removeItem("login");
       window.location.href="login.html";
     }
+
+    // ===== แจ้งเตือน =====
+    function toggleNotify(){
+      enableNotify=!enableNotify;
+      show(enableNotify?"เปิดแจ้งเตือน":"ปิดแจ้งเตือน");
+    }
+
+    function testNotify(){
+      show("🔔 ทดสอบแจ้งเตือน");
+      new Audio("https://www.soundjay.com/buttons/sounds/beep-01a.mp3").play();
+    }
+
+    // ===== แจ้งเตือนจริง =====
+    setInterval(()=>{
+      if(!enableNotify) return;
+
+      let now=new Date();
+      let nowMin=now.getHours()*60+now.getMinutes();
+
+      data.forEach(d=>{
+        let startMin=toMin(d.start);
+        let notifyTime=startMin-d.notifyBefore;
+
+        if(nowMin===notifyTime){
+          show("ถึงเวลา: "+d.title);
+          new Audio("https://www.soundjay.com/buttons/sounds/beep-01a.mp3").play();
+        }
+      });
+
+    },60000);
+
+    // ===== toast =====
+    function show(msg){
+      toast.innerText=msg;
+      toast.style.display="block";
+      setTimeout(()=>toast.style.display="none",2500);
+    }
+
+    // ===== แชร์ =====
+    function shareSchedule(){
+      let id=prompt("ตั้ง ID");
+      if(!id) return;
+
+      localStorage.setItem("share_"+id, JSON.stringify(data));
+      show("แชร์แล้ว ID: "+id);
+    }
+
+    function receiveSchedule(){
+      let id=prompt("ใส่ ID");
+      let d=localStorage.getItem("share_"+id);
+
+      if(!d) return show("ไม่พบข้อมูล");
+
+      data=JSON.parse(d);
+      render();
+    }
+
 </script>
 
 </body>
